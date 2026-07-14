@@ -1,0 +1,409 @@
+## Project ka current status
+
+Humne **YouTube Stickman Automation System** ka foundation aur workflow dashboard bana diya hai. Lekin YouTube discovery, AI generation aur Google export abhi mostly demo/mock stage par hain.
+
+# Complete hua kaam
+
+## Phase 1: Planning
+
+- 8-step workflow define kiya.
+- Har step ke baad **human approval mandatory** rakha.
+- Stickman video format decide kiya.
+- Script duration maximum 10 minutes rakhi.
+- Har script line maximum 50 characters ka rule rakha.
+- Har sentence ke liye ek image prompt ka structure banaya.
+- Minimum estimated RPM **$3** mandatory kiya.
+
+
+## Phase 2: Dashboard UI
+
+Professional dark-mode dashboard banaya gaya hai:
+
+1. Channel Discovery
+2. Niche Validation
+3. Winning Video
+4. Video DNA
+5. Topic Generation
+6. Script Creation
+7. Image Prompts
+8. Export
+
+
+Dashboard mein:
+
+- Stage navigation
+- Locked future stages
+- Approval buttons
+- Progress indicators
+- AI model selector
+- Channel metrics
+- RPM qualification
+- Script validation
+- Prompt preview
+- Export interface
+
+
+available hain.
+
+## Phase 3: Demo workflow
+
+Testing ke liye demo data add hua:
+
+- Newly launched sample channels
+- Upload count
+- Median views
+- Highest views
+- Breakout ratio
+- Viral score
+- Estimated RPM
+- RPM confidence
+- Sample video DNA
+- Topics
+- Script lines
+- Stickman image prompts
+
+
+Low-RPM demo channels automatically filter hote hain.
+
+## Phase 4: RPM guardrail
+
+System mein hard condition implement hai:
+
+> Estimated RPM must be at least $3.00.
+
+
+
+System ab:
+
+- $3 se kam RPM niches exclude karta hai.
+- Estimated RPM display karta hai.
+- RPM confidence level show karta hai.
+- Viral score high hone par bhi low-RPM niche reject karta hai.
+
+
+Important limitation: public YouTube API actual RPM provide nahi karta. Exact RPM sirf channel owner ke YouTube Analytics se mil sakta hai. Baaki cases mein niche, geography aur advertiser benchmarks se estimate hoga.
+
+## Phase 5: Supabase database
+
+Connected Supabase project mein ye tables create hui hain:
+
+### `video_projects`
+
+Store karta hai:
+
+- User ID
+- Project name
+- Minimum RPM
+- Current workflow stage
+- Selected AI model
+- Creation/update time
+
+
+### `workflow_artifacts`
+
+Store karta hai:
+
+- Project
+- Workflow stage
+- Artifact type
+- Generated content
+- Version
+- Approval status/time
+
+
+Additional database work:
+
+- Row Level Security enabled
+- User-specific access policies
+- Versioned approval function
+- Artifact version allocator
+- Database indexes
+- Schema cache refresh
+
+
+## Phase 6: Authentication
+
+Supabase email/password authentication add hua:
+
+- Account creation
+- Login
+- Logout
+- Session cookies
+- Auth callback
+- Protected dashboard
+- Per-user project records
+
+
+Unauthenticated user login page par redirect hota hai.
+
+## Phase 7: Persistence
+
+Ab approvals Supabase mein save hote hain:
+
+- Approved stage
+- Approval timestamp
+- Content metadata
+- Artifact version
+- Current project stage
+
+
+Reload ke baad project stage database se restore ho sakta hai.
+
+## Phase 8: Technical verification
+
+- Supabase packages installed
+- Production build pass hua
+- Login screen browser-tested
+- Dashboard browser-tested
+- RPM interface browser-tested
+- Database mismatch identify aur repair hua
+
+
+# Abhi pending kaam
+
+## Phase 9: Real YouTube discovery
+
+Abhi discovery demo data use karti hai. Pending:
+
+- Google Cloud project configuration
+- YouTube Data API key
+- Real API endpoint
+- Recently created channels detect karna
+- 5–10 uploaded videos filter
+- Channel age calculation
+- Video statistics fetch karna
+- Pagination
+- API quota management
+- Duplicate-channel prevention
+
+
+## Phase 10: Real niche validation
+
+Pending scoring engine:
+
+- Median views
+- Views per day
+- Upload consistency
+- Breakout ratio
+- Subscriber efficiency
+- Channel age
+- Upload frequency
+- Multiple channels ke signals
+- Niche-level validation
+
+
+Ek channel ke basis par niche approve nahi karna chahiye. Multiple similar new channels se demand validate hogi.
+
+## Phase 11: RPM estimation engine
+
+Current RPM values demo hain. Real engine mein chahiye:
+
+- Audience country assumptions
+- Content language
+- Niche category
+- Long-form versus Shorts
+- Advertiser demand
+- Seasonality
+- Finance/business/education benchmarks
+- Confidence score
+- Estimate source
+
+
+Hard rule rahega:
+
+> Estimated RPM below $3 = automatic rejection.
+
+
+
+Best future option: user apna YouTube Analytics connect kare aur verified RPM provide kare.
+
+## Phase 12: Winning video selection
+
+Pending:
+
+- Channel ke sab videos fetch karna
+- Highest views identify karna
+- Views-per-day comparison
+- Outlier detection
+- Video age normalization
+- Shorts aur long-form separation
+- Human confirmation screen
+
+
+## Phase 13: Transcript extraction
+
+Video DNA ke liye transcript chahiye. Pending:
+
+- Caption availability check
+- Transcript import
+- User-provided transcript fallback
+- Transcript cleanup
+- Timestamp segmentation
+- Unsupported language handling
+
+
+YouTube Data API har public video ka transcript directly provide nahi karta, isliye fallback workflow zaroori hai.
+
+## Phase 14: AI integration
+
+AI model selector UI hai, lekin real generation pending hai.
+
+Integrate karne hain:
+
+- Claude
+- ChatGPT
+- Google/Gemini
+- GLM, agar selected gateway/provider support kare
+
+
+Pending features:
+
+- Current model IDs verify karna
+- AI Gateway configure karna
+- Structured outputs
+- Retry/error handling
+- Token usage tracking
+- Generation history
+- Prompt versions
+
+
+## Phase 15: Video DNA extraction
+
+AI ko winning video se ye extract karna hoga:
+
+- Hook style
+- Story structure
+- Pacing
+- Curiosity gaps
+- Emotional pattern
+- Retention devices
+- Audience profile
+- Title formula
+- Thumbnail concept
+- CTA style
+- Visual rhythm
+- Sentence pattern
+
+
+System framework use karega, original wording copy nahi karega.
+
+## Phase 16: Topic generation
+
+Pending:
+
+- Approved DNA se original topics
+- Topic similarity detection
+- Copyright-safe generation
+- Estimated RPM relevance
+- Viral-potential score
+- Topic approval/rejection
+- Regenerate button
+- Selected topic persistence
+
+
+## Phase 17: Script generation
+
+Pending real generation:
+
+- Maximum 10-minute script
+- Maximum 50 characters per line
+- DNA-based structure
+- Original wording
+- Strong opening hook
+- Retention transitions
+- CTA
+- Automatic line splitting
+- Character validation
+- Estimated duration
+- Human editing interface
+
+
+## Phase 18: Image prompt generation
+
+Pending:
+
+- Full stop se next full stop tak sentence parsing
+- One sentence = one prompt
+- Every prompt mein consistent stickman style
+- Same character appearance
+- Background and camera direction
+- Emotion and pose
+- Negative prompt
+- Prompt regeneration
+- Prompt editing
+- Script-to-prompt mapping validation
+
+
+## Phase 19: Google exports
+
+Current export local/demo hai. Pending:
+
+- Google OAuth
+- Google Sheets API
+- Google Docs API
+- Project folder creation
+- Script document
+- Prompt spreadsheet
+- DNA report
+- Topic list
+- Export links
+- Permission/error handling
+
+
+“Google Word” technically Google Docs hoga.
+
+## Phase 20: Complete video production
+
+Ye first version ke approved scope mein nahi tha. Future phase ho sakta hai:
+
+- Stickman images generate karna
+- Voice-over generate karna
+- Scene timings
+- Subtitles
+- Background music
+- Image movement
+- Video assembly
+- Thumbnail generation
+- YouTube upload
+- Metadata generation
+
+
+# Recommended implementation order
+
+1. Authentication stability verify karna
+2. YouTube Data API connect karna
+3. Real channel discovery banana
+4. Niche scoring and RPM estimation
+5. Winning video selection
+6. Transcript input/extraction
+7. AI Gateway connect karna
+8. Video DNA generation
+9. Topic generation
+10. Script generation and validation
+11. Stickman image prompts
+12. Google Sheets/Docs export
+13. Complete end-to-end testing
+
+
+## Overall estimate
+
+Foundation approximately **35–40% complete** hai.
+
+Complete:
+
+- Planning
+- UI
+- Database
+- Authentication
+- Approval architecture
+- RPM filter structure
+
+
+Pending:
+
+- Real YouTube data
+- Real RPM estimation
+- Real AI generations
+- Transcript handling
+- Google exports
+- Production-grade end-to-end automation
