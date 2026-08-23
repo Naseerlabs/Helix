@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useRef, useState } from "react"
 import { ArrowRight, Check, ChevronDown, Circle, Clipboard, Download, ExternalLink, Loader2, Lock, LogOut, Play, RotateCcw, Settings2, Sparkles, Video } from "lucide-react"
-import { MINIMUM_RPM, STAGES, createPrompt, scriptContent, parseSentences, validatePrompts } from "@/lib/workflow"
+import { MINIMUM_RPM, STAGES, createPrompt, scriptContent, parseSentences, validatePrompts, type NicheBendingOpportunity } from "@/lib/workflow"
 import type { VideoProject } from "@/lib/projects"
 import type { ImportResponse, ChannelImportResult } from "@/lib/youtube/types"
 import { createClient } from "@/lib/supabase/client"
@@ -22,8 +22,11 @@ export function AutomationDashboard({ project, userId }: DashboardProps) {
   const [generatingScript, setGeneratingScript] = useState(false)
   const [extractedDna, setExtractedDna] = useState<[string, string][] | null>(project.dna ?? null)
   const [generatedTopics, setGeneratedTopics] = useState<{ title: string; angle: string; fit: number }[] | null>(project.topics ?? null)
+  const [generatedNicheBending, setGeneratedNicheBending] = useState<NicheBendingOpportunity[] | null>(project.niche_bending ?? null)
+  const [selectedNicheBending, setSelectedNicheBending] = useState(project.selected_niche_bending ?? 0)
   const [extractingDna, setExtractingDna] = useState(false)
   const [generatingTopics, setGeneratingTopics] = useState(false)
+  const [generatingNicheBending, setGeneratingNicheBending] = useState(false)
   const [selectedModel, setSelectedModel] = useState<"claude" | "glm">((project.selected_model as "claude" | "glm") ?? "claude")
   const urlInputRef = useRef<HTMLInputElement>(null)
   const sentences = useMemo(() => parseSentences(scriptText), [scriptText])
@@ -91,9 +94,37 @@ export function AutomationDashboard({ project, userId }: DashboardProps) {
     }
   }
 
+  const handleGenerateNicheBending = async () => {
+    const dna = extractedDna
+    if (!dna) return setNotice("Extract DNA first.")
+    setGeneratingNicheBending(true)
+    const modelName = selectedModel === "claude" ? "Claude" : "GLM 5.2"
+    setNotice(`Generating niche bending opportunities with ${modelName}…`)
+    try {
+      const res = await fetch("/api/generate-niche-bending", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ dna, channelData: importResult, model: selectedModel }),
+      })
+      const data = await res.json()
+      if (data.error) { setNotice(`Niche bending error: ${data.error}`); return }
+      setGeneratedNicheBending(data.nicheBending)
+      setSelectedNicheBending(0)
+      try { await saveToSupabase({ niche_bending: data.nicheBending, selected_niche_bending: 0 }) } catch {}
+      setNotice(`Niche bending opportunities generated with ${modelName}. Select one and approve.`)
+    } catch (err) {
+      setNotice(`Niche bending failed: ${err instanceof Error ? err.message : "Unknown error"}`)
+    } finally {
+      setGeneratingNicheBending(false)
+    }
+  }
+
   const handleGenerateTopics = async () => {
     const dna = extractedDna
     if (!dna) return setNotice("Extract DNA first.")
+    if (!generatedNicheBending || generatedNicheBending.length === 0) return setNotice("Generate niche bending first.")
+    const selected = generatedNicheBending[selectedNicheBending]
+    if (!selected) return setNotice("Select a niche bending direction first.")
     setGeneratingTopics(true)
     const modelName = selectedModel === "claude" ? "Claude" : "GLM 5.2"
     setNotice(`Generating topics with ${modelName}…`)
@@ -101,7 +132,7 @@ export function AutomationDashboard({ project, userId }: DashboardProps) {
       const res = await fetch("/api/generate-topics", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ dna, model: selectedModel }),
+        body: JSON.stringify({ dna, selectedNicheBending: selected, model: selectedModel }),
       })
       const data = await res.json()
       if (data.error) { setNotice(`Topic generation error: ${data.error}`); return }
@@ -157,9 +188,10 @@ export function AutomationDashboard({ project, userId }: DashboardProps) {
       const stageData: Record<string, unknown> = { current_stage: nextStage }
       if (stage === 0 && importResult) stageData.channel_data = importResult
       if (stage === 1 && extractedDna) stageData.dna = extractedDna
-      if (stage === 2) { stageData.topics = generatedTopics; stageData.selected_topic = selectedTopic }
-      if (stage === 3) stageData.script_text = scriptText
-      if (stage === 4) stageData.image_prompts = validatePrompts(sentences)
+      if (stage === 2 && generatedNicheBending) { stageData.niche_bending = generatedNicheBending; stageData.selected_niche_bending = selectedNicheBending }
+      if (stage === 3) { stageData.topics = generatedTopics; stageData.selected_topic = selectedTopic }
+      if (stage === 4) stageData.script_text = scriptText
+      if (stage === 5) stageData.image_prompts = validatePrompts(sentences)
       stageData.selected_model = selectedModel
       await saveToSupabase(stageData)
     } catch (err) {
@@ -234,15 +266,16 @@ export function AutomationDashboard({ project, userId }: DashboardProps) {
           <section className="min-h-[370px]">
             {stage === 0 && <ImportStage importResult={importResult} loading={loading} urlInputRef={urlInputRef} importChannel={importChannel} />}
             {stage === 1 && <DnaStage extractedDna={extractedDna} extracting={extractingDna} importResult={importResult} onExtract={handleExtractDna} selectedModel={selectedModel} />}
-            {stage === 2 && <TopicStage selectedTopic={selectedTopic} setSelectedTopic={setSelectedTopic} topics={generatedTopics} generating={generatingTopics} onGenerate={handleGenerateTopics} selectedModel={selectedModel} />}
-            {stage === 3 && <ScriptStage scriptText={scriptText} setScriptText={setScriptText} sentences={sentences} generating={generatingScript} onGenerate={handleGenerateScript} selectedModel={selectedModel} />}
-            {stage === 4 && <PromptStage prompts={prompts} />}
-            {stage === 5 && <ExportStage download={download} sentences={sentences} />}
+            {stage === 2 && <NicheBendingStage generatedNicheBending={generatedNicheBending} selectedNicheBending={selectedNicheBending} setSelectedNicheBending={setSelectedNicheBending} generating={generatingNicheBending} onGenerate={handleGenerateNicheBending} selectedModel={selectedModel} />}
+            {stage === 3 && <TopicStage selectedTopic={selectedTopic} setSelectedTopic={setSelectedTopic} topics={generatedTopics} generating={generatingTopics} onGenerate={handleGenerateTopics} selectedModel={selectedModel} />}
+            {stage === 4 && <ScriptStage scriptText={scriptText} setScriptText={setScriptText} sentences={sentences} generating={generatingScript} onGenerate={handleGenerateScript} selectedModel={selectedModel} />}
+            {stage === 5 && <PromptStage prompts={prompts} />}
+            {stage === 6 && <ExportStage download={download} sentences={sentences} />}
           </section>
 
           <footer className="mt-6 flex flex-col gap-3 border-t border-border pt-5 sm:flex-row sm:items-center sm:justify-between">
             <div className="min-h-5 text-xs text-muted-foreground" role="status">{notice || "Review the evidence before approving this stage."}</div>
-            <div className="flex gap-2"><button onClick={resetFromHere} className="flex items-center gap-2 rounded-lg border border-border px-4 py-2.5 text-xs font-medium hover:bg-card"><RotateCcw className="size-3.5" /> Request changes</button><button onClick={approve} className="flex items-center gap-2 rounded-lg bg-primary px-4 py-2.5 text-xs font-semibold text-primary-foreground hover:opacity-90"><Check className="size-3.5" /> Approve & continue</button></div>
+            <div className="flex gap-2"><button onClick={resetFromHere} className="flex items-center gap-2 rounded-lg border border-border px-4 py-2.5 text-xs font-medium hover:bg-card"><RotateCcw className="size-3.5" /> Request changes</button><button onClick={approve} disabled={stage === 2 && (!generatedNicheBending || generatedNicheBending.length === 0)} className="flex items-center gap-2 rounded-lg bg-primary px-4 py-2.5 text-xs font-semibold text-primary-foreground hover:opacity-90 disabled:opacity-50 disabled:cursor-not-allowed"><Check className="size-3.5" /> Approve & continue</button></div>
           </footer>
         </main>
       </div>
@@ -253,7 +286,8 @@ export function AutomationDashboard({ project, userId }: DashboardProps) {
 const stageDescription = [
   "Paste a YouTube channel URL. The system fetches channel stats and picks the most-viewed video.",
   "Review the creative DNA extracted from the winning video — hook, structure, pacing, emotion.",
-  "Select an original angle built from the approved creative framework.",
+  "Generate and select a niche bending direction — apply the proven format to an underserved niche.",
+  "Select an original angle built from the approved creative framework and niche direction.",
   "Review every sentence, duration estimate, and 50-character limit.",
   "Confirm one consistent stickman image prompt for every script sentence.",
   "Package approved evidence, script, and prompts for your production tools.",
@@ -352,6 +386,69 @@ function DnaStage({ extractedDna, extracting, importResult, onExtract, selectedM
     {extractedDna && <div className="grid gap-3 sm:grid-cols-2">{extractedDna.map(([label, value], i) => <div key={label} className="rounded-xl border border-border bg-card p-4"><div className="flex items-center gap-2"><span className="font-mono text-[10px] text-primary">0{i + 1}</span><p className="text-xs uppercase tracking-[0.14em] text-muted-foreground">{label}</p></div><p className="mt-3 text-sm leading-relaxed">{value}</p><p className="mt-3 text-[10px] text-muted-foreground">{modelName} inference</p></div>)}</div>}
   </div>
 }
+ 
+function NicheBendingStage({ generatedNicheBending, selectedNicheBending, setSelectedNicheBending, generating, onGenerate, selectedModel }: {
+  generatedNicheBending: NicheBendingOpportunity[] | null
+  selectedNicheBending: number
+  setSelectedNicheBending: (n: number) => void
+  generating: boolean
+  onGenerate: () => Promise<void>
+  selectedModel: "claude" | "glm"
+}) {
+  const modelName = selectedModel === "claude" ? "Claude" : "GLM 5.2"
+  const canApprove = generatedNicheBending && generatedNicheBending.length > 0
+  return <div className="flex flex-col gap-4">
+    <div className="flex items-center gap-3">
+      <button onClick={onGenerate} disabled={generating} className="flex items-center gap-2 rounded-lg bg-primary px-4 py-2.5 text-xs font-semibold text-primary-foreground disabled:opacity-50">
+        {generating ? <Loader2 className="size-3.5 animate-spin" /> : <Sparkles className="size-3.5" />}
+        {generating ? "Generating…" : `Generate Niche Bending with ${modelName}`}
+      </button>
+      <span className="text-xs text-muted-foreground">Apply the proven format to underserved niches</span>
+    </div>
+    {!generatedNicheBending && !generating && <div className="rounded-xl border border-border bg-card p-8 text-center"><p className="text-sm text-muted-foreground">Extract DNA first, then generate niche bending opportunities.</p></div>}
+    {generating && <div className="flex items-center justify-center rounded-xl border border-border bg-card p-8"><Loader2 className="size-6 animate-spin text-primary" /></div>}
+    {generatedNicheBending && <div className="flex flex-col gap-3">
+      <p className="text-xs text-muted-foreground">Select ONE niche direction. Topics will be generated within this niche using the proven DNA format.</p>
+      {generatedNicheBending.map((nb, i) => (
+        <button
+          key={nb.niche}
+          onClick={() => setSelectedNicheBending(i)}
+          className={`flex flex-col gap-3 rounded-xl border p-4 text-left ${selectedNicheBending === i ? "border-primary bg-primary-subtle" : "border-border bg-card"}`}
+        >
+          <div className="flex items-start justify-between gap-4">
+            <div className="flex-1">
+              <div className="flex items-center gap-2">
+                <span className={`mt-0.5 flex size-5 shrink-0 items-center justify-center rounded-full border ${selectedNicheBending === i ? "border-primary bg-primary text-primary-foreground" : "border-border"}`}>
+                  {selectedNicheBending === i && <Check className="size-3" />}
+                </span>
+                <div>
+                  <p className="font-medium">{nb.niche}</p>
+                  <p className="mt-1 text-sm text-muted-foreground">{nb.description}</p>
+                </div>
+              </div>
+              <div className="mt-3 grid grid-cols-2 sm:grid-cols-4 gap-2 text-xs">
+                <div className="rounded-lg bg-background p-2"><span className="text-muted-foreground">Viral Potential</span><p className="font-mono text-lg">{nb.viralPotential}</p></div>
+                <div className="rounded-lg bg-background p-2"><span className="text-muted-foreground">Blue Ocean</span><p className="font-mono text-lg">{nb.blueOceanScore}</p></div>
+                <div className="rounded-lg bg-background p-2"><span className="text-muted-foreground">Novelty</span><p className="font-mono text-lg">{nb.novelty}</p></div>
+                <div className="rounded-lg bg-background p-2"><span className="text-muted-foreground">Audience</span><p className="font-mono text-lg">{nb.audiencePotential}</p></div>
+              </div>
+              <div className="mt-3">
+                <p className="text-xs font-medium text-muted-foreground">Original Format: <span className="text-foreground">{nb.originalFormat}</span></p>
+                <p className="text-xs font-medium text-muted-foreground">Why Format Fits: <span className="text-foreground">{nb.formatFitReason}</span></p>
+              </div>
+              <div className="mt-2">
+                <p className="text-xs font-medium text-muted-foreground">Example Angles:</p>
+                <ul className="mt-1 list-disc list-inside text-xs text-muted-foreground">
+                  {nb.exampleAngles.map((angle, ai) => <li key={ai}>{angle}</li>)}
+                </ul>
+              </div>
+            </div>
+          </div>
+        </button>
+      ))}
+    </div>}
+  </div>
+}
 
 function TopicStage({ selectedTopic, setSelectedTopic, topics, generating, onGenerate, selectedModel }: {
   selectedTopic: number
@@ -368,9 +465,9 @@ function TopicStage({ selectedTopic, setSelectedTopic, topics, generating, onGen
         {generating ? <Loader2 className="size-3.5 animate-spin" /> : <Sparkles className="size-3.5" />}
         {generating ? "Generating…" : `Generate Topics with ${modelName}`}
       </button>
-      <span className="text-xs text-muted-foreground">Original ideas from the approved DNA</span>
+      <span className="text-xs text-muted-foreground">Topics from DNA + selected niche bending direction</span>
     </div>
-    {!topics && !generating && <div className="rounded-xl border border-border bg-card p-8 text-center"><p className="text-sm text-muted-foreground">Extract DNA first, then generate topic ideas.</p></div>}
+    {!topics && !generating && <div className="rounded-xl border border-border bg-card p-8 text-center"><p className="text-sm text-muted-foreground">Select a niche bending direction, then generate topic ideas.</p></div>}
     {generating && <div className="flex items-center justify-center rounded-xl border border-border bg-card p-8"><Loader2 className="size-6 animate-spin text-primary" /></div>}
     {topics && <div className="flex flex-col gap-3">{topics.map((t, i) => <button key={t.title} onClick={() => setSelectedTopic(i)} className={`flex items-start gap-4 rounded-xl border p-4 text-left ${selectedTopic === i ? "border-primary bg-primary-subtle" : "border-border bg-card"}`}><span className={`mt-0.5 flex size-5 shrink-0 items-center justify-center rounded-full border ${selectedTopic === i ? "border-primary bg-primary text-primary-foreground" : "border-border"}`}>{selectedTopic === i && <Check className="size-3" />}</span><div className="flex-1"><p className="font-medium">{t.title}</p><p className="mt-1 text-sm text-muted-foreground">{t.angle}</p></div><span className="font-mono text-xs text-muted-foreground">{t.fit}% fit</span></button>)}</div>}
   </div>

@@ -1,5 +1,6 @@
 import { createClient } from '@/lib/supabase/server'
 import type { ChannelImportResult } from '@/lib/youtube/types'
+import type { NicheBendingOpportunity } from '@/lib/workflow'
 
 export type VideoProject = {
   id: string
@@ -9,13 +10,15 @@ export type VideoProject = {
   selected_model: string
   channel_data: ChannelImportResult | null
   dna: [string, string][] | null
+  niche_bending: NicheBendingOpportunity[] | null
+  selected_niche_bending: number
   topics: { title: string; angle: string; fit: number }[] | null
   selected_topic: number
   script_text: string | null
   image_prompts: { sentence: string; prompts: { text: string; charCount: number }[] }[] | null
 }
 
-const SELECT_COLUMNS = 'id,name,minimum_rpm,current_stage,selected_model,channel_data,dna,topics,selected_topic,script_text,image_prompts'
+const SELECT_COLUMNS = 'id,name,minimum_rpm,current_stage,selected_model,channel_data,dna,niche_bending,selected_niche_bending,topics,selected_topic,script_text,image_prompts'
 
 export async function getOrCreateProject(userId: string): Promise<VideoProject> {
   const supabase = await createClient()
@@ -38,7 +41,7 @@ export async function getOrCreateProject(userId: string): Promise<VideoProject> 
   return data as VideoProject
 }
 
-export async function updateProject(projectId: string, userId: string, updates: Partial<Pick<VideoProject, 'channel_data' | 'dna' | 'topics' | 'selected_topic' | 'script_text' | 'image_prompts' | 'selected_model' | 'current_stage'>>) {
+export async function updateProject(projectId: string, userId: string, updates: Partial<Pick<VideoProject, 'channel_data' | 'dna' | 'niche_bending' | 'selected_niche_bending' | 'topics' | 'selected_topic' | 'script_text' | 'image_prompts' | 'selected_model' | 'current_stage'>>) {
   const supabase = await createClient()
   const { error } = await supabase
     .from('video_projects')

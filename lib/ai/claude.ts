@@ -1,3 +1,6 @@
+import type { NicheBendingOpportunity } from '@/lib/workflow'
+import type { ChannelImportResult } from '@/lib/youtube/types'
+
 const API_ENDPOINT = "https://api.anthropic.com/v1/messages"
 
 type Role = "user" | "assistant"
@@ -95,28 +98,110 @@ Respond with ONLY a valid JSON array like this:
   return parsed
 }
 
+export async function generateNicheBending(params: {
+  dna: [string, string][]
+  channelData?: ChannelImportResult
+  model?: ClaudeModel
+}): Promise<NicheBendingOpportunity[]> {
+  const dnaBlock = params.dna.map(([l, v]) => `- ${l}: ${v}`).join("\n")
+  const channelInfo = params.channelData ? `
+CHANNEL CONTEXT:
+- Channel: ${params.channelData.channel.title}
+- Description: ${params.channelData.channel.description || "N/A"}
+- Subscribers: ${params.channelData.channel.subscriberCount.toLocaleString()}
+- Total videos: ${params.channelData.channel.videoCount}
+- Top video: "${params.channelData.topVideo.title}" (${params.channelData.topVideo.viewCount.toLocaleString()} views)
+` : ""
+
+  const system = "You are a YouTube content strategist specializing in niche bending — applying proven content formats to new, underserved markets. Always respond with valid JSON only."
+
+  const prompt = `Analyze this proven YouTube content DNA and identify 3-5 Niche Bending opportunities — new, underserved, or Blue Ocean niches where this EXACT format would thrive.
+
+PROVEN CONTENT DNA:
+${dnaBlock}
+
+${channelInfo}
+
+Your task: Generate 3-5 Niche Bending opportunities. For each, identify a NEW niche direction where this specific format (hook, structure, pacing, emotion, retention) would work exceptionally well.
+
+Each opportunity must contain:
+- niche: The specific niche name (e.g., "AI-assisted elderly care", "Micro-habitat aquascaping")
+- description: 2-3 sentences explaining the niche and why it's underserved
+- originalFormat: Which specific format element from the DNA transfers best (hook, narrative structure, pacing, emotion arc, or retention device)
+- formatFitReason: Why this format fits THIS specific niche (audience psychology, platform dynamics, content gaps)
+- viralPotential: 0-100 score based on format virality + niche demand
+- blueOceanScore: 0-100 score based on competition saturation (100 = zero competition)
+- novelty: 0-100 score based on how fresh the format-niche combination feels
+- audiencePotential: 0-100 score based on TAM and engagement depth
+- exampleAngles: 3 specific video topic angles within this niche using this format
+
+Requirements:
+- Do NOT suggest the original channel's niche
+- Do NOT suggest generic broad categories (e.g., "fitness", "cooking")
+- Target specific, underserved sub-niches with engaged communities
+- Scores must be integers 0-100
+- All fields required
+
+Respond with ONLY a valid JSON array:
+[{"niche": "...", "description": "...", "originalFormat": "...", "formatFitReason": "...", "viralPotential": 85, "blueOceanScore": 78, "novelty": 92, "audiencePotential": 88, "exampleAngles": ["...", "...", "..."]}, ...]`
+
+  const text = await claudeRequest({
+    model: params.model ?? "claude-opus-4-8",
+    system,
+    messages: [{ role: "user", content: prompt }],
+    maxTokens: 3000,
+  })
+
+  const parsed = JSON.parse(stripCodeFences(text)) as NicheBendingOpportunity[]
+  if (!Array.isArray(parsed) || parsed.length < 3 || parsed.length > 5) {
+    throw new Error("Invalid niche bending format from Claude: expected 3-5 opportunities")
+  }
+  return parsed
+}
+
 export async function generateTopics(params: {
   dna: [string, string][]
+  selectedNicheBending?: NicheBendingOpportunity
   model?: ClaudeModel
 }): Promise<{ title: string; angle: string; fit: number }[]> {
   const dnaBlock = params.dna.map(([l, v]) => `- ${l}: ${v}`).join("\n")
+  
+  let nicheContext = ""
+  if (params.selectedNicheBending) {
+    const nb = params.selectedNicheBending
+    nicheContext = `
+SELECTED NICHE BENDING DIRECTION:
+- Niche: ${nb.niche}
+- Description: ${nb.description}
+- Original Format Element: ${nb.originalFormat}
+- Why Format Fits: ${nb.formatFitReason}
+- Example Angles: ${nb.exampleAngles.join("; ")}
+- Viral Potential: ${nb.viralPotential}/100
+- Blue Ocean Score: ${nb.blueOceanScore}/100
+- Novelty: ${nb.novelty}/100
+- Audience Potential: ${nb.audiencePotential}/100
 
-  const system = "You are a creative YouTube topic strategist. Generate original video topics based on creative DNA analysis. Always respond with valid JSON only."
+Generate topics SPECIFICALLY for this niche direction while preserving the proven DNA format.`
+  }
 
-  const prompt = `Based on this video DNA framework, generate 3 original YouTube video topics:
+  const system = "You are a creative YouTube topic strategist. Generate original video topics based on creative DNA analysis AND a selected niche bending direction. Always respond with valid JSON only."
+
+  const prompt = `Based on this video DNA framework${nicheContext ? " and selected niche bending direction" : ""}, generate 3 original YouTube video topics:
 
 ${dnaBlock}
+${nicheContext}
 
 Requirements:
 - Topics must be original (not copy the source video's exact topic)
 - Each topic should have a clear angle that differentiates it
 - Topics must fit the stickman animation format
 - Each topic must be copyright-safe
+${nicheContext ? "- Topics MUST belong to the selected niche while preserving the successful format DNA" : ""}
 
 Respond with ONLY a valid JSON array:
 [{"title": "Topic title here", "angle": "Unique angle description", "fit": 95}, ...]
 
-Where "fit" is a 0-100 score showing how well the topic matches the DNA.`
+Where "fit" is a 0-100 score showing how well the topic matches the DNA${nicheContext ? " and niche direction" : ""}.`
 
   const text = await claudeRequest({
     model: params.model ?? "claude-opus-4-8",
@@ -153,7 +238,7 @@ REQUIREMENTS:
 - Write in natural, conversational English as if speaking to a friend
 - Length: let the topic determine the length. If the topic is deep/complex, go 10-12 minutes (1500-1800 words). If it's lighter, keep it 6-8 minutes (900-1200 words). Don't force a specific length — let the content breathe.
 - Start with a strong, curiosity-driven hook in the first 15 seconds
-- Follow the narrative structure: Problem → Tension → Visual proof → Simple rule
+- Follow the narrative structure: Problem -> Tension -> Visual proof -> Simple rule
 - Include clear transitions between sections
 - End with a compelling call to action
 - Use simple language that works well with stickman visuals
